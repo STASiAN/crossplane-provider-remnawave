@@ -91,6 +91,19 @@ spec:
                     - key
                     - name
                     type: object
+                  salamanderPasswordSecretRef:
+                    description: Salamander password, set as settings.password of
+                      every salamander mask in streamSettings.finalmask.udp.
+                    properties:
+                      key:
+                        type: string
+                      name:
+                        description: Name of the secret.
+                        type: string
+                    required:
+                    - key
+                    - name
+                    type: object
                 type: object
               initProvider:
                 description: |-
@@ -127,6 +140,19 @@ spec:
                   realityPrivateKeySecretRef:
                     description: Reality private key, set as realitySettings.privateKey
                       of every inbound that has realitySettings.
+                    properties:
+                      key:
+                        type: string
+                      name:
+                        description: Name of the secret.
+                        type: string
+                    required:
+                    - key
+                    - name
+                    type: object
+                  salamanderPasswordSecretRef:
+                    description: Salamander password, set as settings.password of
+                      every salamander mask in streamSettings.finalmask.udp.
                     properties:
                       key:
                         type: string

@@ -115,6 +115,24 @@ spec:
                     - name
                     - namespace
                     type: object
+                  salamanderPasswordSecretRef:
+                    description: Salamander password, set as settings.password of
+                      every salamander mask in streamSettings.finalmask.udp.
+                    properties:
+                      key:
+                        description: The key to select.
+                        type: string
+                      name:
+                        description: Name of the secret.
+                        type: string
+                      namespace:
+                        description: Namespace of the secret.
+                        type: string
+                    required:
+                    - key
+                    - name
+                    - namespace
+                    type: object
                 type: object
               initProvider:
                 description: |-
@@ -156,6 +174,24 @@ spec:
                   realityPrivateKeySecretRef:
                     description: Reality private key, set as realitySettings.privateKey
                       of every inbound that has realitySettings.
+                    properties:
+                      key:
+                        description: The key to select.
+                        type: string
+                      name:
+                        description: Name of the secret.
+                        type: string
+                      namespace:
+                        description: Namespace of the secret.
+                        type: string
+                    required:
+                    - key
+                    - name
+                    - namespace
+                    type: object
+                  salamanderPasswordSecretRef:
+                    description: Salamander password, set as settings.password of
+                      every salamander mask in streamSettings.finalmask.udp.
                     properties:
                       key:
                         description: The key to select.

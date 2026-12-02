@@ -25,6 +25,9 @@ type ConfigProfileInitParameters struct {
 
 	// Reality private key, set as realitySettings.privateKey of every inbound that has realitySettings.
 	RealityPrivateKeySecretRef *v2.LocalSecretKeySelector `json:"realityPrivateKeySecretRef,omitempty" tf:"-"`
+
+	// Salamander password, set as settings.password of every salamander mask in streamSettings.finalmask.udp.
+	SalamanderPasswordSecretRef *v2.LocalSecretKeySelector `json:"salamanderPasswordSecretRef,omitempty" tf:"-"`
 }
 
 type ConfigProfileObservation struct {
@@ -60,6 +63,10 @@ type ConfigProfileParameters struct {
 	// Reality private key, set as realitySettings.privateKey of every inbound that has realitySettings.
 	// +kubebuilder:validation:Optional
 	RealityPrivateKeySecretRef *v2.LocalSecretKeySelector `json:"realityPrivateKeySecretRef,omitempty" tf:"-"`
+
+	// Salamander password, set as settings.password of every salamander mask in streamSettings.finalmask.udp.
+	// +kubebuilder:validation:Optional
+	SalamanderPasswordSecretRef *v2.LocalSecretKeySelector `json:"salamanderPasswordSecretRef,omitempty" tf:"-"`
 }
 
 type InboundsInitParameters struct {
