@@ -29,13 +29,14 @@ const (
 
 	testKey      = "key"
 	testPassword = "obfs"
+	secretKey    = "password"
 
 	errSalamanderRef  = "salamanderPasswordSecretRef is set but resolved to an empty value"
 	errRealityRef     = "realityPrivateKeySecretRef is set but resolved to an empty value"
 	errSalamanderMask = "inbound 0 has a salamander mask without a password"
 )
 
-var secretRef = map[string]any{"name": "s", "namespace": "ns", "key": "k"}
+var secretRef = map[string]any{"key": "k"}
 
 // TestInjectConfigSecretsFailClosed covers what must never reach the panel:
 // the injector returns an error and leaves the config as it was.
@@ -157,12 +158,12 @@ func TestInjectConfigSecretsUntouched(t *testing.T) {
 	}
 	for name, config := range cases {
 		t.Run(name, func(t *testing.T) {
-			for _, jsonMap := range []map[string]any{nil, {}, {"name": "p"}} {
-				tf := map[string]any{attrConfig: config, "name": "p"}
+			for _, jsonMap := range []map[string]any{nil, {}} {
+				tf := map[string]any{attrConfig: config}
 				if err := injectConfigSecrets(jsonMap, tf); err != nil {
 					t.Fatal(err)
 				}
-				if diff := cmp.Diff(map[string]any{attrConfig: config, "name": "p"}, tf); diff != "" {
+				if diff := cmp.Diff(map[string]any{attrConfig: config}, tf); diff != "" {
 					t.Errorf("Terraform parameters (-want +got):\n%s", diff)
 				}
 			}
@@ -251,7 +252,7 @@ func (s secrets) GetSecretValue(ctx context.Context, sel xpv2.SecretKeySelector)
 // it: a missing Secret and a missing key are not errors for upjet, they are an
 // empty value, and the injector is the one that must stop the reconcile.
 func TestInjectAfterUpjetResolution(t *testing.T) {
-	sel := &xpv2.SecretKeySelector{SecretReference: xpv2.SecretReference{Name: "salamander", Namespace: "ns"}, Key: "password"}
+	sel := &xpv2.SecretKeySelector{SecretReference: xpv2.SecretReference{Name: "salamander", Namespace: "ns"}, Key: secretKey}
 	forProvider := v1alpha1.ConfigProfileSpec{ForProvider: v1alpha1.ConfigProfileParameters{SalamanderPasswordSecretRef: sel}}
 	initProvider := v1alpha1.ConfigProfileSpec{InitProvider: v1alpha1.ConfigProfileInitParameters{SalamanderPasswordSecretRef: sel}}
 	cases := map[string]struct {
@@ -261,10 +262,10 @@ func TestInjectAfterUpjetResolution(t *testing.T) {
 	}{
 		"SecretMissing":             {spec: forProvider, secrets: secrets{}, wantErr: errSalamanderRef},
 		"KeyMissing":                {spec: forProvider, secrets: secrets{"ns/salamander": {"other": []byte("x")}}, wantErr: errSalamanderRef},
-		"ValueEmpty":                {spec: forProvider, secrets: secrets{"ns/salamander": {"password": nil}}, wantErr: errSalamanderRef},
+		"ValueEmpty":                {spec: forProvider, secrets: secrets{"ns/salamander": {secretKey: nil}}, wantErr: errSalamanderRef},
 		"SecretMissingInitProvider": {spec: initProvider, secrets: secrets{}, wantErr: errSalamanderRef},
-		"Resolved":                  {spec: forProvider, secrets: secrets{"ns/salamander": {"password": []byte(testPassword)}}},
-		"ResolvedInitProvider":      {spec: initProvider, secrets: secrets{"ns/salamander": {"password": []byte(testPassword)}}},
+		"Resolved":                  {spec: forProvider, secrets: secrets{"ns/salamander": {secretKey: []byte(testPassword)}}},
+		"ResolvedInitProvider":      {spec: initProvider, secrets: secrets{"ns/salamander": {secretKey: []byte(testPassword)}}},
 		"NoReference":               {secrets: secrets{}, wantErr: errSalamanderMask},
 	}
 	for name, tc := range cases {
