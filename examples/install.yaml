@@ -3,4 +3,4 @@ kind: Provider
 metadata:
   name: crossplane-provider-remnawave
 spec:
-  package: ghcr.io/stasian/crossplane-provider-remnawave:v0.1.0
+  package: ghcr.io/stasian/crossplane-provider-remnawave:v0.2.10

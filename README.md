@@ -4,8 +4,9 @@
 for the [Remnawave](https://remna.st/) proxy management panel. It is built with
 [Upjet](https://github.com/crossplane/upjet) code generation from the
 [batonogov/remnawave](https://registry.terraform.io/providers/batonogov/remnawave/latest)
-Terraform provider (v1.4.0) and exposes XRM-conformant managed resources for the
-Remnawave API.
+Terraform provider (v1.13.1) and exposes XRM-conformant managed resources for the
+Remnawave API. The Terraform provider is embedded in the provider process
+(Plugin Framework): no Terraform CLI is run.
 
 ## Installation
 
@@ -17,8 +18,12 @@ kind: Provider
 metadata:
   name: crossplane-provider-remnawave
 spec:
-  package: ghcr.io/stasian/crossplane-provider-remnawave:v0.1.0
+  package: ghcr.io/stasian/crossplane-provider-remnawave:v0.2.10
 ```
+
+Use v0.2.10 or later. Earlier versions sent a `ConfigProfile` config to the
+panel without the Reality private key or the salamander password when the
+referenced Secret or its key was missing.
 
 ## Configuration
 
@@ -41,10 +46,11 @@ stringData:
       "api_token": "<your API token>"
     }
 ---
-apiVersion: remnawave.crossplane.io/v1beta1
+apiVersion: remnawave.m.crossplane.io/v1beta1
 kind: ProviderConfig
 metadata:
   name: default
+  namespace: crossplane-system
 spec:
   credentials:
     source: Secret
@@ -57,10 +63,11 @@ spec:
 Then create managed resources, e.g.:
 
 ```yaml
-apiVersion: remnawave.crossplane.io/v1alpha1
+apiVersion: remnawave.m.crossplane.io/v1alpha1
 kind: User
 metadata:
   name: john-doe
+  namespace: crossplane-system
 spec:
   forProvider:
     username: john-doe
@@ -68,14 +75,16 @@ spec:
     trafficLimitStrategy: MONTH
   providerConfigRef:
     name: default
+    kind: ProviderConfig
 ```
 
 See [`examples/`](examples/) for more.
 
 ## Resource coverage
 
-All kinds live in the `remnawave.crossplane.io` group (cluster-scoped, legacy)
-and `remnawave.m.crossplane.io` (namespaced, Crossplane v2 style):
+All kinds live in the `remnawave.m.crossplane.io` group (namespaced, Crossplane
+v2 style, recommended) and in `remnawave.crossplane.io` (cluster-scoped,
+legacy):
 
 | Kind | Terraform resource |
 | --- | --- |
@@ -106,6 +115,54 @@ The imperative Terraform resources (`remnawave_node_action`,
 `remnawave_drop_connections`) are intentionally not generated: one-shot actions
 do not fit Crossplane's declarative reconcile loop.
 
+## Secrets
+
+Use the namespaced API (`*.remnawave.m.crossplane.io`): its `*SecretRef` fields
+read Secrets of the resource's own namespace only. In the legacy cluster-scoped
+API a `*SecretRef` names a Secret in any namespace, so whoever can create or
+update such a resource can have the provider read any Secret it has access to.
+
+### ConfigProfile
+
+| Field | Secret key holds |
+| --- | --- |
+| `configSecretRef` | The whole Xray config as a JSON string. |
+| `realityPrivateKeySecretRef` | The Reality private key, set as `realitySettings.privateKey` of every inbound that has `realitySettings`. |
+| `salamanderPasswordSecretRef` | The salamander password, set as `settings.password` of every salamander mask in `streamSettings.finalmask.udp`. |
+
+The config is always read from a Secret. The last two references only move the
+Reality key and the salamander password to Secrets of their own; the config
+still holds every other Xray secret: TLS certificate keys, Shadowsocks 2022 and
+Trojan passwords, the WireGuard `secretKey`, outbound credentials. Do not keep
+the config Secret in git in plain text (use SOPS, Sealed Secrets, External
+Secrets or the like).
+
+The provider fails the reconcile, and sends nothing to the panel, when a
+reference is set but the Secret or its key is missing or empty, and when the
+config has a salamander mask without a password. A Reality inbound without a
+`privateKey` is only rejected when `realityPrivateKeySecretRef` is set.
+
+### Connection secrets
+
+`writeConnectionSecretToRef` copies every sensitive value of the resource into
+the connection Secret: the full config with the Reality key for `ConfigProfile`;
+`vless_uuid`, the passwords, `short_uuid` and `subscription_url` for `User`; the
+OAuth2 and passkey settings for `PanelSettings`. The right to update a resource
+is therefore the right to read these values: grant it as you would grant access
+to the Secrets themselves.
+
+The panel returns the token of an `APIToken` only when it is created. It is
+never in `status`: the only way to get it is `writeConnectionSecretToRef` (key
+`attribute.token`), set when the resource is created. Give the token the scopes
+it needs, not the default `*`.
+
+### Fields stored in plain text
+
+`Snippet.snippet` and `NodePlugin.pluginConfig` are plain fields: their content
+is stored as is in `spec` and in `status.atProvider`, and is readable by anyone
+who can read the resource. Do not put outbounds with credentials or other
+secrets there until these fields become Secret references.
+
 ## Development
 
 ```bash
@@ -115,9 +172,9 @@ make build        # build binaries and packages
 make run          # run the controller out-of-cluster against $KUBECONFIG
 ```
 
-The provider runs the wrapped Terraform provider via the Terraform CLI
-(TF 1.5.7, plugin-framework compatible). Embedding the provider in-process
-(upjet no-fork mode) is a possible future optimization.
+The Terraform provider is linked into the provider binary as a Go module and
+called in-process through the Terraform Plugin Framework. The Terraform CLI
+(1.5.7) is used only by `make generate`, to dump the provider schema.
 
 ## Releasing
 
